@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '../layout';
 import AnimatedContainer from '../../components/AnimatedContainer';
 
 export default function SuggestRecipes() {
@@ -12,6 +14,10 @@ export default function SuggestRecipes() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [error, setError] = useState('');
+  const [savingIndex, setSavingIndex] = useState(null);
+  const [savedIndices, setSavedIndices] = useState([]);
+  const { user } = useAuth();
+  const router = useRouter();
 
   const addIngredient = () => {
     const trimmed = ingredientInput.trim();
@@ -29,6 +35,35 @@ export default function SuggestRecipes() {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       addIngredient();
+    }
+  };
+
+  const handleSaveRecipe = async (recipe, index) => {
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    setSavingIndex(index);
+    try {
+      const token = localStorage.getItem('token');
+      await axios.post(
+        `${process.env.NEXT_PUBLIC_API_URL}/recipes`,
+        {
+          title: recipe.title,
+          description: recipe.description,
+          ingredients: recipe.ingredients,
+          instructions: recipe.instructions,
+          cookingTime: recipe.cookingTime,
+          servings: recipe.servings,
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setSavedIndices([...savedIndices, index]);
+    } catch (err) {
+      console.error('Error saving recipe:', err);
+      alert('Failed to save recipe. Please try again.');
+    } finally {
+      setSavingIndex(null);
     }
   };
 
@@ -162,7 +197,7 @@ export default function SuggestRecipes() {
                         <span>⏱ {recipe.cookingTime} min</span>
                         <span>🍽 {recipe.servings} servings</span>
                       </div>
-                      <div className="grid sm:grid-cols-2 gap-4">
+                      <div className="grid sm:grid-cols-2 gap-4 mb-4">
                         <div>
                           <h4 className="font-medium text-gray-700 mb-1">Ingredients</h4>
                           <ul className="text-sm text-gray-600 list-disc list-inside space-y-0.5">
@@ -180,6 +215,21 @@ export default function SuggestRecipes() {
                           </ol>
                         </div>
                       </div>
+
+                      {savedIndices.includes(i) ? (
+                        <p className="text-sm text-green-600 font-medium">✅ Saved to your recipes!</p>
+                      ) : (
+                        <motion.button
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => handleSaveRecipe(recipe, i)}
+                          disabled={savingIndex === i}
+                          className="btn-secondary disabled:opacity-50"
+                        >
+                          {savingIndex === i ? 'Saving...' : '💾 Save to My Recipes'}
+                        </motion.button>
+                      )}
+                    
                     </AnimatedContainer>
                   ))}
                 </div>
