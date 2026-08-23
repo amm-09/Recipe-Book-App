@@ -31,7 +31,16 @@ export default function Navbar() {
             </motion.div>
           </Link>
 
-          <div className="flex items-center space-x-4">
+                    <div className="flex items-center space-x-4">
+            <Link href="/suggest">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="btn-secondary"
+              >
+                🥕 What Can I Cook?
+              </motion.button>
+            </Link>
             {user ? (
               <>
                 <Link href="/add-recipe">
