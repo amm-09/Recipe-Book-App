@@ -108,7 +108,7 @@ export default function Login() {
               />
             </motion.div>
 
-            <motion.button
+                        <motion.button
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.6, duration: 0.5 }}
@@ -120,6 +120,12 @@ export default function Login() {
             >
               {loading ? 'Signing in...' : 'Sign In'}
             </motion.button>
+
+            <div className="text-center">
+              <Link href="/forgot-password" className="text-sm text-gray-500 hover:text-soft-pink transition-colors">
+                Forgot password?
+              </Link>
+            </div>
           </form>
 
           <motion.div
