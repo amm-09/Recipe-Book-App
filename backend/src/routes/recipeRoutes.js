@@ -2,6 +2,7 @@ const express = require('express');
 const Recipe = require('../models/Recipe');
 const { protect } = require('../middleware/authMiddleware');
 const { getUnsplashImage } = require('../utils/unsplash');
+const { generateRecipesFromIngredients } = require('../utils/geminiAI');
 const router = express.Router();
 
 // Get all recipes
@@ -24,6 +25,46 @@ router.get('/', async (req, res) => {
       .sort({ createdAt: -1 });
 
     res.json(recipes);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Suggest recipes based on ingredients the user has on hand
+router.post('/suggest', async (req, res) => {
+  try {
+    const { ingredients } = req.body;
+
+    if (!Array.isArray(ingredients) || ingredients.length === 0) {
+      return res.status(400).json({ message: 'Please provide a list of ingredients' });
+    }
+
+    // 1. Look for existing recipes with good ingredient overlap
+    const searchRegexes = ingredients.map((ing) => new RegExp(ing, 'i'));
+    const candidates = await Recipe.find({
+      ingredients: { $in: searchRegexes },
+    }).populate('user', 'name');
+
+    const scored = candidates
+      .map((recipe) => {
+        const matchCount = recipe.ingredients.filter((recipeIng) =>
+          ingredients.some((userIng) =>
+            recipeIng.toLowerCase().includes(userIng.toLowerCase())
+          )
+        ).length;
+        return { recipe, matchCount };
+      })
+      .sort((a, b) => b.matchCount - a.matchCount);
+
+    const existingMatches = scored.slice(0, 3).map((s) => s.recipe);
+
+    // 2. Only call the AI if existing recipes don't cover it well
+    const needsAI = scored.length < 2 || scored[0]?.matchCount < 2;
+    const aiSuggestions = needsAI
+      ? await generateRecipesFromIngredients(ingredients)
+      : [];
+
+    res.json({ existingMatches, aiSuggestions });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
